@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#F7F6F2" />
+
+  <title>عبدالله حسين | مطور تطبيقات Flutter ومدرب برمجة</title>
+  <meta name="description" content="الموقع التعريفي الرسمي للمهندس عبدالله حسين السيد محمد — مطور تطبيقات Flutter ومدرب برمجة." />
+
+  <!-- Social Link Preview (WhatsApp / Facebook / LinkedIn) -->
+  <meta property="og:type" content="profile" />
+  <meta property="og:title" content="Abdullah Hussein — Flutter Developer & Coding Instructor" />
+  <meta property="og:description" content="مطور تطبيقات Flutter ومدرب برمجة في iSchool | طالب بكلية الحاسبات والمعلومات جامعة سوهاج." />
+  <meta property="og:image" content="assets/images/profile.jpg" />
+  <meta name="twitter:card" content="summary_large_image" />
+
+  <!-- Favicon (Minimal Monogram SVG) -->
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2314171A'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-family='system-ui,sans-serif' font-size='26' font-weight='700' fill='%23F7F6F2'%3EAH%3C/text%3E%3C/svg%3E" />
+
+  <!-- Typography: Unified Arabic + Latin + Mono family -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+
+  <!-- Stylesheet -->
+  <link rel="stylesheet" href="css/styles.css" />
+
+  <!-- Prevent flash of wrong theme/lang before JS loads -->
+  <script>
+    (function () {
+      try {
+        var savedTheme = localStorage.getItem("portfolio_theme");
+        var savedLang = localStorage.getItem("portfolio_lang");
+        if (savedTheme === "dark" || savedTheme === "light") {
+          document.documentElement.setAttribute("data-theme", savedTheme);
+        }
+        if (savedLang === "en" || savedLang === "ar") {
+          document.documentElement.setAttribute("lang", savedLang);
+          document.documentElement.setAttribute("dir", savedLang === "ar" ? "rtl" : "ltr");
+        }
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <a href="#main" class="skip-link">تخطى إلى المحتوى</a>
+
+  <!-- ================= HEADER ================= -->
+  <header class="site-header" id="siteHeader">
+    <div class="container header-inner">
+      <a href="#top" class="brand" aria-label="Abdullah Hussein">
+        <span class="brand-mark" aria-hidden="true">AH</span>
+        <span class="brand-text" id="brandName">عبدالله حسين</span>
+      </a>
+
+      <nav class="site-nav" id="desktopNav" aria-label="Primary Navigation">
+        <!-- Populated dynamically from data.js -->
+      </nav>
+
+      <div class="header-actions">
+        <button type="button" class="icon-btn voice-header-btn" id="headerVoiceBtn" aria-label="Toggle voice reading">
+          <span class="voice-dot" aria-hidden="true"></span>
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M11 5 6 9H2v6h4l5 4V5Z" />
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+          </svg>
+          <span class="voice-header-label" id="headerVoiceLabel">استمع</span>
+        </button>
+
+        <button type="button" class="lang-btn" id="langToggle" aria-label="Switch language">
+          <span id="langToggleText">EN</span>
+        </button>
+
+        <button type="button" class="icon-btn theme-btn" id="themeToggle" aria-label="Toggle theme">
+          <svg class="icon icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4" />
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+          </svg>
+          <svg class="icon icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z" />
+          </svg>
+        </button>
+
+        <button type="button" class="icon-btn menu-btn" id="mobileMenuBtn" aria-label="Toggle menu" aria-expanded="false" aria-controls="mobileDrawer">
+          <svg class="icon icon-bars" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true">
+            <path d="M4 7h16M4 12h16M4 17h16" />
+          </svg>
+          <svg class="icon icon-close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true">
+            <path d="M6 6l12 12M18 6 6 18" />
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Scroll-linked progress bar driven by Motion -->
+    <div class="scroll-progress" aria-hidden="true">
+      <div class="scroll-progress-bar" id="scrollProgressBar"></div>
+    </div>
+  </header>
+
+  <!-- Mobile Navigation Drawer -->
+  <div class="mobile-drawer" id="mobileDrawer" hidden>
+    <nav class="mobile-nav" id="mobileNav" aria-label="Mobile Navigation"></nav>
+    <div class="mobile-drawer-footer" id="mobileDrawerContact"></div>
+  </div>
+
+  <!-- ================= MAIN CONTENT ================= -->
+  <main id="main">
+    <!-- Hero Section -->
+    <section class="hero" id="top" data-voice-section="hero">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <div class="status-pill" data-hero-item>
+            <span class="status-dot" aria-hidden="true"></span>
+            <span id="heroStatus">متاح لفرص عمل في تطوير Flutter</span>
+          </div>
+
+          <p class="hero-greeting" id="heroGreeting" data-hero-item>أهلاً، أنا</p>
+          <h1 class="hero-title" id="heroName" data-hero-item>عبدالله حسين</h1>
+          <p class="hero-role" id="heroRole" data-hero-item>مطور تطبيقات Flutter ومدرب برمجة</p>
+          <p class="hero-summary" id="heroSummary" data-hero-item></p>
+
+          <div class="hero-cta-row" data-hero-item>
+            <a href="tel:+201004781246" class="btn btn-primary" id="heroCallBtn">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92Z" />
+              </svg>
+              <span id="heroCallText">اتصل بي الآن</span>
+            </a>
+
+            <a href="assets/docs/Abdullah-Hussein-CV.pdf" target="_blank" rel="noopener noreferrer" download class="btn btn-secondary" id="heroCvBtn">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 3v12" />
+                <path d="m7 10 5 5 5-5" />
+                <path d="M5 21h14" />
+              </svg>
+              <span id="heroCvText">تحميل السيرة الذاتية</span>
+            </a>
+
+            <button type="button" class="btn btn-ghost" id="heroVoiceBtn">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polygon points="6 4 20 12 6 20 6 4" />
+              </svg>
+              <span id="heroVoiceText">استمع للتعريف الصوتي</span>
+            </button>
+          </div>
+
+          <!-- Direct Social & Contact Icon Row -->
+          <div class="social-row" id="heroSocialRow" data-hero-item aria-label="Social Links"></div>
+        </div>
+
+        <!-- Editorial Portrait Frame -->
+        <div class="hero-media" id="heroMedia">
+          <div class="portrait-wrapper">
+            <div class="portrait-offset" aria-hidden="true"></div>
+            <figure class="portrait-card">
+              <img
+                src="assets/images/profile.jpg"
+                alt="Abdullah Hussein Alsayed Mohammed"
+                id="profileImage"
+                class="portrait-img"
+                width="960"
+                height="1280"
+                fetchpriority="high"
+              />
+              <figcaption class="portrait-caption">
+                <div>
+                  <span class="caption-title" id="portraitCaptionTitle">حاسبات ومعلومات — جامعة سوهاج</span>
+                  <span class="caption-meta" id="portraitCaptionMeta">دفعة 2022 – 2026</span>
+                </div>
+                <span class="caption-badge">Flutter</span>
+              </figcaption>
+            </figure>
+          </div>
+        </div>
+      </div>
+
+      <!-- Ledger Facts Strip -->
+      <div class="container">
+        <div class="stats-strip" id="statsStrip"></div>
+      </div>
+    </section>
+
+    <!-- About Section -->
+    <section class="section" id="about" data-voice-section="about">
+      <div class="container section-grid">
+        <div class="section-aside reveal">
+          <span class="section-index" id="aboutIndex">01</span>
+          <span class="section-label" id="aboutLabel">نبذة عني</span>
+        </div>
+        <div class="section-body">
+          <h2 class="section-heading reveal" id="aboutHeading"></h2>
+          <div class="prose reveal" id="aboutParagraphs"></div>
+
+          <div class="info-cards-row reveal" id="aboutMetaCards"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Experience Section -->
+    <section class="section section-alt" id="experience" data-voice-section="experience">
+      <div class="container section-grid">
+        <div class="section-aside reveal">
+          <span class="section-index" id="experienceIndex">02</span>
+          <span class="section-label" id="experienceLabel">الخبرة العملية</span>
+        </div>
+        <div class="section-body">
+          <h2 class="section-heading reveal" id="experienceHeading"></h2>
+          <div class="timeline" id="experienceList"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Projects Section -->
+    <section class="section" id="projects" data-voice-section="projects">
+      <div class="container">
+        <div class="section-header-split reveal">
+          <div>
+            <div class="section-kicker">
+              <span class="section-index" id="projectsIndex">03</span>
+              <span class="section-label" id="projectsLabel">المشاريع</span>
+            </div>
+            <h2 class="section-heading" id="projectsHeading"></h2>
+            <p class="section-subheading" id="projectsSubheading"></p>
+          </div>
+          <a href="https://github.com/abdullahHussen-1" target="_blank" rel="noopener noreferrer" class="btn btn-secondary" id="projectsGithubCta">
+            <svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M12 .5C5.73.5.75 5.48.75 11.75c0 4.97 3.22 9.19 7.69 10.68.56.1.77-.24.77-.54v-1.9c-3.13.68-3.79-1.51-3.79-1.51-.51-1.3-1.25-1.65-1.25-1.65-1.02-.7.08-.68.08-.68 1.13.08 1.72 1.16 1.72 1.16 1 1.72 2.63 1.22 3.27.94.1-.73.39-1.22.71-1.5-2.5-.28-5.12-1.25-5.12-5.56 0-1.23.44-2.23 1.16-3.02-.12-.28-.5-1.43.11-2.98 0 0 .95-.3 3.1 1.15a10.7 10.7 0 0 1 5.65 0c2.15-1.45 3.1-1.15 3.1-1.15.61 1.55.23 2.7.11 2.98.72.79 1.16 1.79 1.16 3.02 0 4.32-2.63 5.27-5.13 5.55.4.35.76 1.03.76 2.08v3.08c0 .3.2.65.78.54a11.26 11.26 0 0 0 7.68-10.68C23.25 5.48 18.27.5 12 .5Z" />
+            </svg>
+            <span id="projectsGithubText">زيارة حساب GitHub</span>
+          </a>
+        </div>
+
+        <div class="projects-grid" id="projectsGrid"></div>
+      </div>
+    </section>
+
+    <!-- Skills Section -->
+    <section class="section section-alt" id="skills" data-voice-section="skills">
+      <div class="container section-grid">
+        <div class="section-aside reveal">
+          <span class="section-index" id="skillsIndex">04</span>
+          <span class="section-label" id="skillsLabel">المهارات التقنية</span>
+        </div>
+        <div class="section-body">
+          <h2 class="section-heading reveal" id="skillsHeading"></h2>
+          <div class="skills-grid" id="skillsGrid"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Certificates Section -->
+    <section class="section" id="certificates" data-voice-section="certificates">
+      <div class="container section-grid">
+        <div class="section-aside reveal">
+          <span class="section-index" id="certificatesIndex">05</span>
+          <span class="section-label" id="certificatesLabel">الشهادات والتدريبات</span>
+        </div>
+        <div class="section-body">
+          <h2 class="section-heading reveal" id="certificatesHeading"></h2>
+          <div class="certs-list" id="certificatesList"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Contact Section -->
+    <section class="section section-alt contact-section" id="contact" data-voice-section="contact">
+      <div class="container">
+        <div class="contact-header reveal">
+          <div class="section-kicker">
+            <span class="section-index" id="contactIndex">06</span>
+            <span class="section-label" id="contactLabel">تواصل معي</span>
+          </div>
+          <h2 class="section-heading contact-heading" id="contactHeading"></h2>
+          <p class="section-subheading" id="contactSubheading"></p>
+        </div>
+
+        <div class="contact-grid" id="contactGrid"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ================= FOOTER ================= -->
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div>
+        <p class="footer-brand" id="footerRights">© 2026 عبدالله حسين السيد محمد</p>
+        <p class="footer-note" id="footerNote"></p>
+      </div>
+      <a href="#top" class="back-to-top" id="backToTop">
+        <span id="backToTopText">للأعلى</span>
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 19V5M5 12l7-7 7 7" />
+        </svg>
+      </a>
+    </div>
+  </footer>
+
+  <!-- ================= VOICE WELCOME PROMPT (Shown if autoplay blocked) ================= -->
+  <div class="voice-prompt" id="voicePrompt" role="dialog" aria-live="polite" hidden>
+    <div class="voice-prompt-inner">
+      <div class="voice-prompt-icon" aria-hidden="true">
+        <div class="eq-bars eq-idle">
+          <span></span><span></span><span></span><span></span>
+        </div>
+      </div>
+      <div class="voice-prompt-copy">
+        <strong id="voicePromptTitle">تفعيل التعريف الصوتي</strong>
+        <span id="voicePromptSubtitle">اضغط لسماع رسالة ترحيبية ثم قراءة الموقع تلقائياً</span>
+      </div>
+      <div class="voice-prompt-actions">
+        <button type="button" class="btn btn-primary btn-sm" id="voicePromptPlay">ابدأ الاستماع</button>
+        <button type="button" class="voice-prompt-close" id="voicePromptDismiss" aria-label="Dismiss">×</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= FLOATING VOICE PLAYER BAR ================= -->
+  <div class="voice-dock" id="voiceDock" role="region" aria-label="Voice Narrator Controls" hidden>
+    <div class="voice-dock-inner">
+      <div class="eq-bars" id="voiceEqBars" aria-hidden="true">
+        <span></span><span></span><span></span><span></span>
+      </div>
+
+      <div class="voice-dock-status">
+        <span class="voice-status-text" id="voiceStatusText">الرسالة الترحيبية...</span>
+      </div>
+
+      <div class="voice-dock-controls">
+        <button type="button" class="dock-btn" id="voicePlayPauseBtn" aria-label="Pause or resume">
+          <svg class="icon icon-pause" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <rect x="6" y="4" width="4" height="16" rx="1" />
+            <rect x="14" y="4" width="4" height="16" rx="1" />
+          </svg>
+          <svg class="icon icon-play" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <polygon points="6 4 20 12 6 20 6 4" />
+          </svg>
+        </button>
+
+        <button type="button" class="dock-btn" id="voiceNextBtn" aria-label="Skip to next section">
+          <svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <polygon points="5 4 15 12 5 20 5 4" />
+            <rect x="17" y="4" width="2.5" height="16" rx="1" />
+          </svg>
+        </button>
+
+        <button type="button" class="dock-rate-btn" id="voiceRateBtn" aria-label="Change reading speed">1x</button>
+
+        <button type="button" class="dock-btn dock-stop" id="voiceStopBtn" aria-label="Stop reading">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <path d="M6 6l12 12M18 6 6 18" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= CERTIFICATE LIGHTBOX MODAL ================= -->
+  <div class="modal-backdrop" id="certModal" role="dialog" aria-modal="true" aria-labelledby="certModalTitle" hidden>
+    <div class="modal-dialog" id="certModalDialog">
+      <div class="modal-header">
+        <div>
+          <span class="modal-issuer" id="certModalIssuer"></span>
+          <h3 class="modal-title" id="certModalTitle"></h3>
+        </div>
+        <button type="button" class="icon-btn modal-close" id="certModalClose" aria-label="Close modal">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <path d="M6 6l12 12M18 6 6 18" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="modal-body">
+        <div class="modal-image-wrap" id="certModalImageWrap">
+          <img id="certModalImg" src="" alt="" />
+        </div>
+        <p class="modal-meta" id="certModalMeta"></p>
+      </div>
+
+      <div class="modal-footer" id="certModalFooter"></div>
+    </div>
+  </div>
+
+  <!-- ================= TOAST NOTIFICATION ================= -->
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <!-- ================= SCRIPTS ================= -->
+  <!-- Framer Motion vanilla JS engine (official Motion package by Framer) -->
+  <script src="https://cdn.jsdelivr.net/npm/motion@11.11.17/dist/motion.js" defer></script>
+
+  <!-- Editable data file (edit this file to customize everything!) -->
+  <script src="js/data.js" defer></script>
+
+  <!-- Motion controller (uses Framer Motion + graceful offline fallback) -->
+  <script src="js/motion.js" defer></script>
+
+  <!-- Bilingual Voice Narrator (Welcome message + Auto Page Reader) -->
+  <script src="js/voice.js" defer></script>
+
+  <!-- App renderer & UI logic -->
+  <script src="js/app.js" defer></script>
+</body>
+</html>
