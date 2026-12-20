@@ -305,7 +305,7 @@ window.PORTFOLIO_DATA = {
       ],
     },
     footer: {
-      note: "مصمَّم ومطوَّر بعناية كملف تعريفي شخصي — جميع البيانات قابلة للتعديل من ملف js/data.js.",
+      note: "مصمَّم ومطوَّر بعناية كملف تعريفي شخصي",
       backToTop: "للأعلى",
       rights: "عبدالله حسين السيد محمد",
     },
@@ -585,7 +585,7 @@ window.PORTFOLIO_DATA = {
       ],
     },
     footer: {
-      note: "Handcrafted personal portfolio — edit all content easily inside js/data.js.",
+      note: "Handcrafted personal portfolio.",
       backToTop: "Back to top",
       rights: "Abdullah Hussein Alsayed Mohammed",
     },
