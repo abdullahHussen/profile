@@ -1,14 +1,20 @@
 /**
  * ============================================================================
- *  BILINGUAL VOICE NARRATOR ENGINE
+ *  BILINGUAL VOICE NARRATOR ENGINE (Mobile-Hardened)
  * ============================================================================
  *  Stage 1: Plays a warm welcome message (supports optional recorded MP3 audio
  *           in assets/audio/, or falls back seamlessly to natural browser TTS).
  *  Stage 2: Automatically reads the page section by section in the active
- *           language (Arabic or English), highlighting and scrolling gently.
+ *           language (Arabic or English), splitting long paragraphs into short
+ *           chunks so Android Chrome & iOS Safari never cut off mid-sentence.
  *
- *  Handles modern browser autoplay policies cleanly: tries immediately on
- *  load when enabled, and if blocked shows a friendly one-tap prompt.
+ *  Mobile fixes included:
+ *  - Persistent utterance reference (prevents mobile GC dropping onend)
+ *  - Sentence chunking (~130 chars max) to avoid the 15s TTS cutoff bug
+ *  - Safe cancel/speak delay (no back-to-back cancel->speak race condition)
+ *  - Session unlock tracking (never falsely stops after welcome plays)
+ *  - Chunk-based pause/resume (works reliably on iOS Safari & Android Chrome)
+ *  - Smart gentle scrolling (never yanks the user back to the top of Hero)
  * ============================================================================
  */
 
@@ -24,6 +30,7 @@ window.VoiceNarrator = (function () {
   ];
 
   const RATES = [0.9, 1.0, 1.15];
+  const MAX_CHUNK_LEN = 135;
 
   let currentLang = "ar";
   let rateIndex = 1; // 1.0x
@@ -31,9 +38,15 @@ window.VoiceNarrator = (function () {
   let isPaused = false;
   let phase = "idle"; // "idle" | "welcome" | "reading" | "done"
   let sectionIdx = 0;
+  let currentChunks = [];
+  let chunkIdx = 0;
   let activeAudio = null;
+  let activeUtterance = null; // Kept in module scope to prevent mobile GC
+  let pendingTimer = null;
+  let guardTimer = null;
   let voicesCache = [];
   let userDismissedPrompt = false;
+  let sessionUnlocked = false;
   let runToken = 0; // Cancels stale async callbacks cleanly
 
   const els = {};
@@ -72,6 +85,17 @@ window.VoiceNarrator = (function () {
     return voicesCache;
   }
 
+  function clearTimers() {
+    if (pendingTimer) {
+      clearTimeout(pendingTimer);
+      pendingTimer = null;
+    }
+    if (guardTimer) {
+      clearTimeout(guardTimer);
+      guardTimer = null;
+    }
+  }
+
   /**
    * Scores installed voices to prefer neural / natural / enhanced voices
    * matching the active language.
@@ -85,8 +109,8 @@ window.VoiceNarrator = (function () {
         window.PORTFOLIO_DATA.voice.preferredLangTags[lang]) ||
       (lang === "ar" ? ["ar-EG", "ar-SA", "ar"] : ["en-US", "en-GB", "en"]);
 
-    const matching = voices.filter((v) =>
-      v.lang && v.lang.toLowerCase().startsWith(lang)
+    const matching = voices.filter(
+      (v) => v.lang && v.lang.toLowerCase().startsWith(lang)
     );
     if (!matching.length) return null;
 
@@ -94,12 +118,19 @@ window.VoiceNarrator = (function () {
       const n = (name || "").toLowerCase();
       let score = 0;
       if (n.includes("natural") || n.includes("neural")) score += 40;
-      if (n.includes("online") || n.includes("enhanced") || n.includes("premium"))
+      if (
+        n.includes("online") ||
+        n.includes("enhanced") ||
+        n.includes("premium")
+      )
         score += 25;
       if (n.includes("google") || n.includes("microsoft") || n.includes("siri"))
         score += 18;
-      // High-quality known Arabic/English voices
-      if (/(salma|shakir|hamed|zariyah|maged|laila|tarik|naayf|aria|jenny|guy|samantha|ava|daniel)/.test(n)) {
+      if (
+        /(salma|shakir|hamed|zariyah|maged|laila|tarik|naayf|aria|jenny|guy|samantha|ava|daniel)/.test(
+          n
+        )
+      ) {
         score += 15;
       }
       return score;
@@ -120,6 +151,51 @@ window.VoiceNarrator = (function () {
     return matching[0];
   }
 
+  /**
+   * Splits long text into natural short chunks (sentences/clauses) so mobile
+   * browsers (Android Chrome & iOS Safari) never hit the ~15s TTS limit.
+   */
+  function splitIntoChunks(text) {
+    const clean = String(text || "").replace(/\s+/g, " ").trim();
+    if (!clean) return [];
+
+    // Split on Arabic & Latin sentence terminators first
+    const sentences = clean.split(/(?<=[.!?؟])\s+/);
+    const chunks = [];
+
+    for (const sentence of sentences) {
+      if (sentence.length <= MAX_CHUNK_LEN) {
+        chunks.push(sentence);
+        continue;
+      }
+
+      // Split long sentences on commas / semicolons / Arabic comma
+      const parts = sentence.split(/(?<=[,،;؛:])\s+/);
+      let buf = "";
+      for (const part of parts) {
+        if (!buf) {
+          buf = part;
+        } else if (buf.length + 1 + part.length <= MAX_CHUNK_LEN) {
+          buf += " " + part;
+        } else {
+          chunks.push(buf);
+          buf = part;
+        }
+
+        // If a single clause is still too long, split safely by words
+        while (buf.length > MAX_CHUNK_LEN) {
+          const cut = buf.lastIndexOf(" ", MAX_CHUNK_LEN);
+          const idx = cut > 40 ? cut : MAX_CHUNK_LEN;
+          chunks.push(buf.slice(0, idx).trim());
+          buf = buf.slice(idx).trim();
+        }
+      }
+      if (buf) chunks.push(buf);
+    }
+
+    return chunks.filter(Boolean);
+  }
+
   function clearHighlights() {
     document
       .querySelectorAll("section[data-voice-section].is-speaking")
@@ -128,13 +204,21 @@ window.VoiceNarrator = (function () {
 
   function highlightSection(sectionKey) {
     clearHighlights();
-    const el = document.querySelector(`section[data-voice-section="${sectionKey}"]`);
-    if (el) {
-      el.classList.add("is-speaking");
-      // Smoothly bring the active section into view (skip hero if already near top)
-      if (sectionKey !== "hero" || window.scrollY > 180) {
-        el.scrollIntoView({ behavior: "smooth", block: "start" });
-      }
+    const el = document.querySelector(
+      `section[data-voice-section="${sectionKey}"]`
+    );
+    if (!el) return;
+
+    el.classList.add("is-speaking");
+
+    // On "hero", never yank the user back to the top — only highlight it.
+    if (sectionKey === "hero") return;
+
+    const rect = el.getBoundingClientRect();
+    const viewH = window.innerHeight || document.documentElement.clientHeight;
+    const isComfortableInView = rect.top >= 40 && rect.top < viewH * 0.65;
+    if (!isComfortableInView) {
+      el.scrollIntoView({ behavior: "smooth", block: "start" });
     }
   }
 
@@ -144,9 +228,7 @@ window.VoiceNarrator = (function () {
 
     switch (sectionKey) {
       case "hero":
-        return isAr
-          ? `${d.hero.fullName}. ${d.hero.role}. ${d.hero.summary}`
-          : `${d.hero.fullName}. ${d.hero.role}. ${d.hero.summary}`;
+        return `${d.hero.fullName}. ${d.hero.role}. ${d.hero.summary}`;
 
       case "about":
         return [
@@ -254,15 +336,32 @@ window.VoiceNarrator = (function () {
     }
   }
 
-  function speakText(text, token, onDone, onBlocked) {
+  function cancelSpeechSafely() {
+    activeUtterance = null;
+    if (!hasSpeechApi()) return;
+    try {
+      window.speechSynthesis.cancel();
+    } catch (e) {}
+  }
+
+  /**
+   * Speaks a single short chunk safely on desktop AND mobile browsers.
+   * Does NOT call cancel() between sequential chunks to prevent the
+   * Android Chrome / iOS Safari cancel->speak race condition.
+   */
+  function speakChunk(text, token, isFirstOfSession, onDone, onBlocked) {
+    if (token !== runToken || isPaused) return;
     if (!hasSpeechApi()) {
       if (els.statusText) els.statusText.textContent = getUi().statusUnsupported;
-      setTimeout(() => stop(), 2200);
+      pendingTimer = setTimeout(() => stop(), 2200);
       return;
     }
 
+    // Wake up paused synthesis queues on Chromium/WebKit without breaking iOS
     try {
-      window.speechSynthesis.cancel();
+      if (window.speechSynthesis.paused) {
+        window.speechSynthesis.resume();
+      }
     } catch (e) {}
 
     const utter = new SpeechSynthesisUtterance(text);
@@ -276,51 +375,119 @@ window.VoiceNarrator = (function () {
     utter.rate = RATES[rateIndex];
     utter.pitch = 1.0;
 
+    // Hold strong reference to prevent Android/iOS garbage collection mid-speech
+    activeUtterance = utter;
+
+    let finished = false;
     let started = false;
-    let guardTimer = setTimeout(() => {
-      if (token === runToken && !started) {
-        // Likely blocked by browser autoplay policy
-        if (typeof onBlocked === "function") onBlocked();
-      }
-    }, 900);
+
+    const finishOnce = () => {
+      if (finished) return;
+      finished = true;
+      clearTimeout(guardTimer);
+      guardTimer = null;
+      if (activeUtterance === utter) activeUtterance = null;
+      if (token !== runToken || isPaused) return;
+      if (typeof onDone === "function") onDone();
+    };
+
+    // Only apply autoplay-block detection before the session has unlocked.
+    // Once unlocked (user tapped Play or first utterance started), give mobile
+    // TTS engines plenty of time to transition between Arabic/English chunks.
+    if (!sessionUnlocked && isFirstOfSession) {
+      guardTimer = setTimeout(() => {
+        if (token === runToken && !started && !sessionUnlocked) {
+          finished = true;
+          cancelSpeechSafely();
+          if (typeof onBlocked === "function") onBlocked();
+        }
+      }, 2400);
+    }
 
     utter.onstart = () => {
       if (token !== runToken) return;
       started = true;
+      sessionUnlocked = true;
       clearTimeout(guardTimer);
+      guardTimer = null;
+      if (els.dock && els.dock.hidden && isActive) {
+        els.dock.hidden = false;
+        if (window.MotionController) {
+          window.MotionController.animatePopupIn(els.dock);
+        }
+      }
+      updateUi();
     };
 
     utter.onend = () => {
-      clearTimeout(guardTimer);
-      if (token !== runToken) return;
-      if (typeof onDone === "function") onDone();
+      finishOnce();
     };
 
     utter.onerror = (evt) => {
       clearTimeout(guardTimer);
-      if (token !== runToken) return;
-      if (evt && (evt.error === "not-allowed" || evt.error === "audio-busy")) {
+      guardTimer = null;
+      if (token !== runToken || isPaused) return;
+      const err = evt && evt.error;
+      if (err === "not-allowed" && !sessionUnlocked) {
+        finished = true;
         if (typeof onBlocked === "function") onBlocked();
-      } else if (typeof onDone === "function") {
-        onDone();
+        return;
       }
+      // On canceled/interrupted caused by our own stop/skip, do nothing
+      if (err === "canceled" || err === "interrupted") {
+        finished = true;
+        return;
+      }
+      // Any other transient mobile TTS hiccup: advance gracefully to next chunk
+      finishOnce();
     };
 
     try {
       window.speechSynthesis.speak(utter);
     } catch (e) {
       clearTimeout(guardTimer);
-      if (typeof onBlocked === "function") onBlocked();
+      guardTimer = null;
+      if (!sessionUnlocked && typeof onBlocked === "function") {
+        onBlocked();
+      } else {
+        finishOnce();
+      }
     }
   }
 
-  function readNextSection(token) {
-    if (token !== runToken) return;
+  function playCurrentChunkQueue(token, onAllDone, onBlocked, isFirstOfSession) {
+    if (token !== runToken || isPaused) return;
+
+    if (chunkIdx >= currentChunks.length) {
+      if (typeof onAllDone === "function") onAllDone();
+      return;
+    }
+
+    const text = currentChunks[chunkIdx];
+    speakChunk(
+      text,
+      token,
+      isFirstOfSession && chunkIdx === 0,
+      () => {
+        if (token !== runToken || isPaused) return;
+        chunkIdx++;
+        // Small breathing pause prevents mobile speech queue dropouts
+        pendingTimer = setTimeout(() => {
+          playCurrentChunkQueue(token, onAllDone, onBlocked, false);
+        }, 140);
+      },
+      onBlocked
+    );
+  }
+
+  function readSection(token) {
+    if (token !== runToken || isPaused) return;
+
     if (sectionIdx >= SECTION_ORDER.length) {
       phase = "done";
       clearHighlights();
       updateUi();
-      setTimeout(() => {
+      pendingTimer = setTimeout(() => {
         if (token === runToken) stop();
       }, 2400);
       return;
@@ -332,101 +499,163 @@ window.VoiceNarrator = (function () {
     updateUi();
 
     const script = buildSectionScript(key);
-    if (!script.trim()) {
+    currentChunks = splitIntoChunks(script);
+    chunkIdx = 0;
+
+    if (!currentChunks.length) {
       sectionIdx++;
-      readNextSection(token);
+      readSection(token);
       return;
     }
 
-    speakText(
-      script,
+    playCurrentChunkQueue(
       token,
       () => {
+        if (token !== runToken || isPaused) return;
         sectionIdx++;
-        readNextSection(token);
+        pendingTimer = setTimeout(() => {
+          readSection(token);
+        }, 260);
       },
       () => {
         stop(true);
         showPrompt();
-      }
+      },
+      false
     );
   }
 
-  function start(options = {}) {
-    const { isAutoAttempt = false } = options;
-    stop(true);
-    hidePrompt();
-
-    const token = ++runToken;
-    isActive = true;
-    isPaused = false;
+  function startWelcome(token, isAutoAttempt) {
     phase = "welcome";
     sectionIdx = 0;
-
-    if (!isAutoAttempt) {
-      if (els.dock) {
-        els.dock.hidden = false;
-        if (window.MotionController) {
-          window.MotionController.animatePopupIn(els.dock);
-        }
-      }
-    }
+    currentChunks = splitIntoChunks(getUi().welcomeScript);
+    chunkIdx = 0;
     updateUi();
+
+    const proceedToPage = () => {
+      if (token !== runToken || isPaused) return;
+      sectionIdx = 0;
+      pendingTimer = setTimeout(() => {
+        readSection(token);
+      }, 320);
+    };
 
     const customWelcome =
       window.PORTFOLIO_DATA.voice.customAudio &&
       window.PORTFOLIO_DATA.voice.customAudio[currentLang] &&
       window.PORTFOLIO_DATA.voice.customAudio[currentLang].welcome;
 
-    const proceedToPage = () => {
-      if (token !== runToken) return;
-      sectionIdx = 0;
-      readNextSection(token);
-    };
-
-    // If user configured a real recorded welcome MP3, play it first!
     if (customWelcome) {
       const audio = new Audio(customWelcome);
       audio.playbackRate = RATES[rateIndex];
       activeAudio = audio;
       audio.onended = () => {
         activeAudio = null;
+        sessionUnlocked = true;
         proceedToPage();
       };
       audio.onerror = () => {
         activeAudio = null;
-        // Fallback seamlessly to TTS welcome if audio file missing
-        speakText(
-          getUi().welcomeScript,
+        playCurrentChunkQueue(
           token,
           proceedToPage,
           () => {
             stop(true);
             showPrompt();
-          }
+          },
+          isAutoAttempt
         );
       };
       const playPromise = audio.play();
-      if (playPromise && typeof playPromise.catch === "function") {
-        playPromise.catch(() => {
-          activeAudio = null;
-          stop(true);
-          showPrompt();
-        });
+      if (playPromise && typeof playPromise.then === "function") {
+        playPromise
+          .then(() => {
+            sessionUnlocked = true;
+            if (els.dock && els.dock.hidden && isActive) {
+              els.dock.hidden = false;
+            }
+          })
+          .catch(() => {
+            activeAudio = null;
+            stop(true);
+            showPrompt();
+          });
       }
       return;
     }
 
-    // Standard path: natural Web Speech API welcome -> page reading
-    speakText(
-      getUi().welcomeScript,
+    playCurrentChunkQueue(
       token,
       proceedToPage,
       () => {
         stop(true);
         showPrompt();
-      }
+      },
+      isAutoAttempt
     );
+  }
+
+  function start(options = {}) {
+    const { isAutoAttempt = false, fromUserGesture = false } = options;
+    if (fromUserGesture) {
+      sessionUnlocked = true;
+    }
+
+    const wasBusy =
+      hasSpeechApi() &&
+      (window.speechSynthesis.speaking || window.speechSynthesis.pending);
+
+    stop(true);
+    hidePrompt();
+
+    const token = ++runToken;
+    isActive = true;
+    isPaused = false;
+
+    if (!isAutoAttempt && els.dock) {
+      els.dock.hidden = false;
+      if (window.MotionController) {
+        window.MotionController.animatePopupIn(els.dock);
+      }
+    }
+    updateUi();
+
+    // Call synchronously on user tap when nothing was playing so iOS Safari
+    // preserves the user-gesture unlock for speechSynthesis.
+    if (wasBusy) {
+      pendingTimer = setTimeout(() => {
+        startWelcome(token, isAutoAttempt);
+      }, 180);
+    } else {
+      startWelcome(token, isAutoAttempt);
+    }
+  }
+
+  function resumeCurrentPosition() {
+    const token = ++runToken;
+    isPaused = false;
+    updateUi();
+
+    const proceedToPage = () => {
+      if (token !== runToken || isPaused) return;
+      sectionIdx = 0;
+      pendingTimer = setTimeout(() => readSection(token), 280);
+    };
+
+    if (phase === "welcome") {
+      playCurrentChunkQueue(token, proceedToPage, () => stop(true), false);
+    } else if (phase === "reading") {
+      playCurrentChunkQueue(
+        token,
+        () => {
+          if (token !== runToken || isPaused) return;
+          sectionIdx++;
+          pendingTimer = setTimeout(() => readSection(token), 260);
+        },
+        () => stop(true),
+        false
+      );
+    }
   }
 
   function togglePause() {
@@ -447,23 +676,27 @@ window.VoiceNarrator = (function () {
     if (!hasSpeechApi()) return;
 
     if (isPaused) {
-      window.speechSynthesis.resume();
-      isPaused = false;
+      // Mobile-safe resume: re-speak current sentence chunk cleanly
+      pendingTimer = setTimeout(() => {
+        resumeCurrentPosition();
+      }, 120);
     } else {
-      window.speechSynthesis.pause();
+      // Mobile-safe pause: cancel active queue cleanly & remember chunkIdx
       isPaused = true;
+      runToken++;
+      clearTimers();
+      cancelSpeechSafely();
+      updateUi();
     }
-    updateUi();
   }
 
   function skipNext() {
     if (!isActive) return;
+    runToken++;
+    clearTimers();
     stopAudio();
-    if (hasSpeechApi()) {
-      try {
-        window.speechSynthesis.cancel();
-      } catch (e) {}
-    }
+    cancelSpeechSafely();
+
     const token = ++runToken;
     isPaused = false;
     if (phase === "welcome") {
@@ -471,7 +704,9 @@ window.VoiceNarrator = (function () {
     } else {
       sectionIdx++;
     }
-    readNextSection(token);
+    pendingTimer = setTimeout(() => {
+      readSection(token);
+    }, 180);
   }
 
   function cycleRate() {
@@ -480,36 +715,27 @@ window.VoiceNarrator = (function () {
       activeAudio.playbackRate = RATES[rateIndex];
     }
     updateUi();
-    // If actively speaking via TTS, restart current chunk smoothly at new rate
+
     if (isActive && !isPaused && !activeAudio) {
-      const token = ++runToken;
-      if (phase === "welcome") {
-        speakText(
-          getUi().welcomeScript,
-          token,
-          () => {
-            sectionIdx = 0;
-            readNextSection(token);
-          },
-          () => stop(true)
-        );
-      } else if (phase === "reading") {
-        readNextSection(token);
-      }
+      runToken++;
+      clearTimers();
+      cancelSpeechSafely();
+      pendingTimer = setTimeout(() => {
+        resumeCurrentPosition();
+      }, 180);
     }
   }
 
   function stop(silent = false) {
     runToken++;
+    clearTimers();
     stopAudio();
-    if (hasSpeechApi()) {
-      try {
-        window.speechSynthesis.cancel();
-      } catch (e) {}
-    }
+    cancelSpeechSafely();
     isActive = false;
     isPaused = false;
     phase = "idle";
+    currentChunks = [];
+    chunkIdx = 0;
     clearHighlights();
     if (!silent) {
       updateUi();
@@ -528,7 +754,7 @@ window.VoiceNarrator = (function () {
     stop(true);
     updateUi();
     if (wasActive) {
-      start({ isAutoAttempt: false });
+      start({ isAutoAttempt: false, fromUserGesture: true });
     }
   }
 
@@ -537,7 +763,10 @@ window.VoiceNarrator = (function () {
     cacheElements();
     loadVoices();
 
-    if (hasSpeechApi() && typeof window.speechSynthesis.onvoiceschanged !== "undefined") {
+    if (
+      hasSpeechApi() &&
+      typeof window.speechSynthesis.onvoiceschanged !== "undefined"
+    ) {
       window.speechSynthesis.onvoiceschanged = () => {
         voicesCache = window.speechSynthesis.getVoices() || [];
       };
@@ -546,16 +775,20 @@ window.VoiceNarrator = (function () {
     if (els.headerBtn) {
       els.headerBtn.addEventListener("click", () => {
         if (isActive) stop();
-        else start({ isAutoAttempt: false });
+        else start({ isAutoAttempt: false, fromUserGesture: true });
       });
     }
 
     if (els.heroBtn) {
-      els.heroBtn.addEventListener("click", () => start({ isAutoAttempt: false }));
+      els.heroBtn.addEventListener("click", () =>
+        start({ isAutoAttempt: false, fromUserGesture: true })
+      );
     }
 
     if (els.promptPlay) {
-      els.promptPlay.addEventListener("click", () => start({ isAutoAttempt: false }));
+      els.promptPlay.addEventListener("click", () =>
+        start({ isAutoAttempt: false, fromUserGesture: true })
+      );
     }
 
     if (els.promptDismiss) {
@@ -581,21 +814,19 @@ window.VoiceNarrator = (function () {
       els.stopBtn.addEventListener("click", () => stop());
     }
 
-    // Stop cleanly when navigating away
+    // Stop cleanly when leaving page
+    window.addEventListener("pagehide", () => stop(true));
     window.addEventListener("beforeunload", () => stop(true));
 
     updateUi();
 
-    // Gently attempt auto welcome on load (if browser allows autoplay).
-    // On Chrome / Safari / mobile where autoplay is blocked, show the sleek
-    // one-tap prompt cleanly without jarring errors.
     if (window.PORTFOLIO_DATA.voice.autoAttemptOnLoad) {
-      setTimeout(() => {
+      pendingTimer = setTimeout(() => {
         if (isActive || userDismissedPrompt) return;
-        start({ isAutoAttempt: true });
+        start({ isAutoAttempt: true, fromUserGesture: false });
       }, 850);
     } else {
-      setTimeout(showPrompt, 600);
+      pendingTimer = setTimeout(showPrompt, 600);
     }
   }
 
